@@ -130,21 +130,36 @@
   modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
   // ---- Guest list ("See who's coming") ----
-  // Paste the "Publish to web" CSV link of the guest-list tab between the quotes.
-  // Until a link is pasted here, the button stays hidden.
-  const GUEST_LIST_CSV = '';
+  // Reads the RSVP sheet and asks Google for only two columns — name (B) and
+  // party size (D) — from rows where "Will you be there?" (C) starts with "Yes".
+  // Leave GUEST_LIST_CSV empty ('') to hide the button.
+  const SHEET_ID = '1DgK2GdEkfsFhBHnR6Mp11ubez_hTyxJw1qSBEPOuPkE';
+  const GUEST_LIST_CSV = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&tq='
+    + encodeURIComponent('select B, D where C starts with "Yes" order by B');
 
   const gBtn = document.getElementById('guests-btn');
   const gModal = document.getElementById('guests-modal');
   const gList = document.getElementById('guests-list');
   const gCount = document.getElementById('guests-count');
 
-  // Names are one per row in the first column; handles quoted CSV values.
-  function parseNames(csv) {
-    return csv.split(/\r?\n/).map((line) => {
-      const m = line.match(/^\s*"((?:[^"]|"")*)"/);
-      return (m ? m[1].replace(/""/g, '"') : line.split(',')[0]).trim();
-    }).filter(Boolean);
+  // Minimal CSV parser: returns rows of cells, handling quotes, commas and line breaks inside quotes.
+  function parseCSV(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') q = false;
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
   }
 
   async function loadGuests() {
@@ -154,14 +169,17 @@
       // The timestamp stops the browser from showing an old, cached copy.
       const res = await fetch(GUEST_LIST_CSV + (GUEST_LIST_CSV.includes('?') ? '&' : '?') + 't=' + Date.now());
       if (!res.ok) throw new Error(res.status);
-      let names = parseNames(await res.text());
-      if (names.length && /^name/i.test(names[0])) names = names.slice(1); // skip a header row
-      gCount.textContent = names.length
-        ? names.length + (names.length === 1 ? ' crew member' : ' crew members') + ' ready to rock'
+      const guests = parseCSV(await res.text())
+        .slice(1) // skip the header row
+        .map(([name, size]) => ({ name: (name || '').trim(), size: Math.max(1, parseInt(size, 10) || 1) }))
+        .filter((g) => g.name);
+      const people = guests.reduce((sum, g) => sum + g.size, 0);
+      gCount.textContent = people
+        ? people + (people === 1 ? ' crew member' : ' crew members') + ' ready to rock'
         : 'No RSVPs yet. Be the first!';
-      for (const n of names) {
+      for (const g of guests) {
         const li = document.createElement('li');
-        li.textContent = n;
+        li.textContent = g.size > 1 ? g.name + ' (party of ' + g.size + ')' : g.name;
         gList.appendChild(li);
       }
     } catch (err) {
