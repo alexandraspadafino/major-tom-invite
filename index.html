@@ -28,26 +28,24 @@
   }
 
   /* Top-right corner: RSVP ticket (covers the small "TS-60" tag in the artwork), with the
-     two small buttons underneath. margin-top uses % of the width so it scales with the art. */
+     "Who's coming" button underneath. margin-top uses % of the width so it scales with the art. */
   .actions {
-    position: absolute; top: 0; right: 8%; margin-top: 3%;
+    position: absolute; top: 0; right: 5%; margin-top: 2%;
     display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
   }
-  /* Small buttons sit just under Dad's photo, in the bottom-right of the artwork */
-  .mini-row { position: absolute; right: 4%; bottom: 2%; display: flex; gap: 6px; }
   .rsvp {
-    min-width: clamp(120px, 32vw, 230px); display: flex; align-items: stretch;
+    min-width: clamp(130px, 35vw, 250px); display: flex; align-items: stretch;
     background: linear-gradient(135deg, #F2ECE2, #BDB6AC); color: #1A1A1C; text-decoration: none;
     border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.55); transition: box-shadow .2s ease, transform .2s ease;
   }
   .rsvp:hover, .rsvp:focus-visible { outline: none; box-shadow: 0 0 0 3px #3F7BFF, 0 0 24px rgba(63,123,255,.7); }
   .rsvp .admit {
-    display: flex; align-items: center; padding: 8px 7px; border-right: 2px dashed #1A1A1C;
+    display: flex; align-items: center; padding: 11px 7px; border-right: 2px dashed #1A1A1C;
     font: 800 clamp(8px, 1.6vw, 10px)/1.25 system-ui, sans-serif; letter-spacing: .18em;
   }
   .rsvp .go {
-    flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 9px;
-    font: 800 clamp(16px, 4.2vw, 22px)/1 system-ui, sans-serif; letter-spacing: .1em;
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 11px 9px;
+    font: 800 clamp(18px, 4.7vw, 25px)/1 system-ui, sans-serif; letter-spacing: .08em;
   }
   .rsvp .go svg { flex: none; color: #3F7BFF; }
 
@@ -112,11 +110,9 @@
           <span class="admit" aria-hidden="true">ADMIT<br>ONE</span>
           <span class="go">RSVP <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </a>
-      </div>
-      <div class="mini-row">
-          <button class="play guests-btn" id="guests-btn" type="button" aria-haspopup="dialog" hidden>
-            <span aria-hidden="true">🚀</span> Who's coming
-          </button>
+        <button class="play guests-btn" id="guests-btn" type="button" aria-haspopup="dialog" hidden>
+          <span aria-hidden="true">🚀</span> Who's coming
+        </button>
       </div>
     </div>
 
