@@ -55,7 +55,7 @@
     <div class="player">
       <div class="frame" id="frame"></div>
       <div class="player-bar">
-        <span>David Bowie — “Space Oddity” · <a href="https://www.youtube.com/watch?v=iYYRH4apXDo&amp;t=18s" target="_blank" rel="noopener">Watch on YouTube</a></span>
+        <span>David Bowie — “Space Oddity” · <a href="https://www.youtube.com/watch?v=iYYRH4apXDo&amp;t=32s" target="_blank" rel="noopener">Watch on YouTube</a></span>
         <button class="close" id="close" type="button">Close</button>
       </div>
     </div>
@@ -63,15 +63,46 @@
 
 <script>
   // Second of the video to start from. Change this number to start somewhere else.
-  const START_SECONDS = 18;
+  const START_SECONDS = 32;
+  const VIDEO_ID = 'iYYRH4apXDo';
   const modal = document.getElementById('modal');
   const frame = document.getElementById('frame');
+
+  // Load the YouTube player in the background as soon as the page opens, so that
+  // tapping "Play" can start it immediately (browsers only allow sound to start
+  // right at the moment of a tap — waiting for the video to load first loses that).
+  let player = null, playerReady = false;
+  frame.innerHTML = '<div id="yt"></div>';
+  window.onYouTubeIframeAPIReady = () => {
+    if (!document.getElementById('yt')) return; // fallback embed already in use
+    player = new YT.Player('yt', {
+      host: 'https://www.youtube-nocookie.com',
+      videoId: VIDEO_ID,
+      playerVars: { start: START_SECONDS, rel: 0, playsinline: 1 },
+      events: { onReady: () => { playerReady = true; } }
+    });
+  };
+  const api = document.createElement('script');
+  api.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(api);
+
   document.getElementById('play').addEventListener('click', () => {
-    frame.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/iYYRH4apXDo?autoplay=1&rel=0&start=' + START_SECONDS + '" title="David Bowie – Space Oddity (Official Video)" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
     modal.classList.add('open');
+    if (playerReady) {
+      player.seekTo(START_SECONDS, true);
+      player.playVideo();
+    } else {
+      // Player hasn't finished loading yet: fall back to a plain autoplay embed.
+      frame.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + VIDEO_ID + '?autoplay=1&rel=0&playsinline=1&start=' + START_SECONDS + '" title="David Bowie – Space Oddity (Official Video)" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      player = null;
+    }
     document.getElementById('close').focus();
   });
-  function closeModal() { modal.classList.remove('open'); frame.innerHTML = ''; document.getElementById('play').focus(); }
+  function closeModal() {
+    modal.classList.remove('open');
+    if (player && playerReady) player.pauseVideo(); else frame.innerHTML = '';
+    document.getElementById('play').focus();
+  }
   document.getElementById('close').addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
   modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
