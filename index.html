@@ -55,17 +55,19 @@
     <div class="player">
       <div class="frame" id="frame"></div>
       <div class="player-bar">
-        <span>David Bowie — “Space Oddity” · <a href="https://www.youtube.com/watch?v=iYYRH4apXDo" target="_blank" rel="noopener">Watch on YouTube</a></span>
+        <span>David Bowie — “Space Oddity” · <a href="https://www.youtube.com/watch?v=iYYRH4apXDo&amp;t=18s" target="_blank" rel="noopener">Watch on YouTube</a></span>
         <button class="close" id="close" type="button">Close</button>
       </div>
     </div>
   </div>
 
 <script>
+  // Second of the video to start from. Change this number to start somewhere else.
+  const START_SECONDS = 18;
   const modal = document.getElementById('modal');
   const frame = document.getElementById('frame');
   document.getElementById('play').addEventListener('click', () => {
-    frame.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/iYYRH4apXDo?autoplay=1&rel=0" title="David Bowie – Space Oddity (Official Video)" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+    frame.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/iYYRH4apXDo?autoplay=1&rel=0&start=' + START_SECONDS + '" title="David Bowie – Space Oddity (Official Video)" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
     modal.classList.add('open');
     document.getElementById('close').focus();
   });
