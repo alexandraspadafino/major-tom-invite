@@ -169,7 +169,7 @@
                     controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3 },
       events: {
         onReady: (e) => { playerReady = true; e.target.mute(); e.target.playVideo(); },
-        onStateChange: () => { if (playerReady && !player.isMuted()) chip.hidden = true; }
+        onStateChange: updateChip
       }
     });
   };
@@ -177,7 +177,17 @@
   api.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(api);
 
-  let restarted = false;
+  // The little label on the video: "Tap for sound" while muted, "Paused" while paused,
+  // hidden while playing with sound.
+  function updateChip() {
+    if (!playerReady) return;
+    const paused = player.getPlayerState() === YT.PlayerState.PAUSED;
+    if (player.isMuted()) { chip.textContent = '🔊 Tap for sound'; chip.hidden = false; }
+    else if (paused) { chip.textContent = '▶ Paused · tap to play'; chip.hidden = false; }
+    else chip.hidden = true;
+  }
+
+  let restarted = false, lastSoundOn = 0;
   function turnSoundOn() {
     if (!playerReady) return;
     // The first time the sound comes on, jump back to the start point so guests hear it from 1:22.
@@ -185,10 +195,20 @@
     player.unMute();
     player.setVolume(100);
     player.playVideo();
-    // Check it worked; if the browser refused, keep the "Tap for sound" label up.
-    setTimeout(() => { if (!player.isMuted()) chip.hidden = true; }, 400);
+    lastSoundOn = Date.now();
+    // Check it worked; if the browser refused, the "Tap for sound" label stays up.
+    setTimeout(updateChip, 400);
   }
-  chip.addEventListener('click', (e) => { e.stopPropagation(); turnSoundOn(); });
+
+  // Tapping the video: first tap turns the sound on; after that, each tap pauses / plays.
+  document.querySelector('.mini-video').addEventListener('click', () => {
+    if (!playerReady) return;
+    if (Date.now() - lastSoundOn < 600) return; // this same tap just turned the sound on
+    if (player.isMuted()) { turnSoundOn(); return; }
+    if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo();
+    else player.playVideo();
+    setTimeout(updateChip, 300);
+  });
   // First tap/keypress anywhere on the invite turns the sound on (once).
   const firstTouch = () => {
     turnSoundOn();
