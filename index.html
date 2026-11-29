@@ -37,6 +37,15 @@
   .player-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; }
   .player-bar a { color: #9DBBFF; }
   .close { min-height: 44px; padding: 0 18px; border: 1px solid #EDE6DA; border-radius: 999px; background: transparent; color: #EDE6DA; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  .guests-btn { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px); }
+  .guests-btn[hidden] { display: none; }
+  .guests { width: min(460px, 100%); max-height: 80dvh; display: flex; flex-direction: column; padding: 24px; background: #121216; border: 1px solid #3A3833; border-radius: 12px; }
+  .guests h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: .02em; }
+  .guests .count { margin: 0 0 16px; color: #A9A196; font-size: 14px; }
+  .guests ul { margin: 0 0 16px; padding: 0; list-style: none; overflow-y: auto; }
+  .guests li { padding: 10px 0; border-bottom: 1px solid #26252A; font-size: 16px; }
+  .guests li:last-child { border-bottom: 0; }
+  .guests .close { align-self: flex-end; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
@@ -50,6 +59,19 @@
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"></path></svg>
     Play Bowie's Space Oddity
   </button>
+
+  <button class="play guests-btn" id="guests-btn" type="button" aria-haspopup="dialog" hidden>
+    <span aria-hidden="true">🚀</span> See who's coming
+  </button>
+
+  <div class="modal" id="guests-modal" role="dialog" aria-modal="true" aria-labelledby="guests-title">
+    <div class="guests">
+      <h2 id="guests-title">Who's coming</h2>
+      <p class="count" id="guests-count"></p>
+      <ul id="guests-list"></ul>
+      <button class="close" id="guests-close" type="button">Close</button>
+    </div>
+  </div>
 
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Space Oddity by David Bowie">
     <div class="player">
@@ -106,6 +128,59 @@
   document.getElementById('close').addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
   modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+  // ---- Guest list ("See who's coming") ----
+  // Paste the "Publish to web" CSV link of the guest-list tab between the quotes.
+  // Until a link is pasted here, the button stays hidden.
+  const GUEST_LIST_CSV = '';
+
+  const gBtn = document.getElementById('guests-btn');
+  const gModal = document.getElementById('guests-modal');
+  const gList = document.getElementById('guests-list');
+  const gCount = document.getElementById('guests-count');
+
+  // Names are one per row in the first column; handles quoted CSV values.
+  function parseNames(csv) {
+    return csv.split(/\r?\n/).map((line) => {
+      const m = line.match(/^\s*"((?:[^"]|"")*)"/);
+      return (m ? m[1].replace(/""/g, '"') : line.split(',')[0]).trim();
+    }).filter(Boolean);
+  }
+
+  async function loadGuests() {
+    gList.innerHTML = '';
+    gCount.textContent = 'Loading…';
+    try {
+      // The timestamp stops the browser from showing an old, cached copy.
+      const res = await fetch(GUEST_LIST_CSV + (GUEST_LIST_CSV.includes('?') ? '&' : '?') + 't=' + Date.now());
+      if (!res.ok) throw new Error(res.status);
+      let names = parseNames(await res.text());
+      if (names.length && /^name/i.test(names[0])) names = names.slice(1); // skip a header row
+      gCount.textContent = names.length
+        ? names.length + (names.length === 1 ? ' crew member' : ' crew members') + ' ready to rock'
+        : 'No RSVPs yet. Be the first!';
+      for (const n of names) {
+        const li = document.createElement('li');
+        li.textContent = n;
+        gList.appendChild(li);
+      }
+    } catch (err) {
+      gCount.textContent = "Couldn't load the guest list right now. Please try again in a moment.";
+    }
+  }
+
+  if (GUEST_LIST_CSV) {
+    gBtn.hidden = false;
+    gBtn.addEventListener('click', () => {
+      gModal.classList.add('open');
+      document.getElementById('guests-close').focus();
+      loadGuests();
+    });
+    const closeGuests = () => { gModal.classList.remove('open'); gBtn.focus(); };
+    document.getElementById('guests-close').addEventListener('click', closeGuests);
+    gModal.addEventListener('click', (e) => { if (e.target === gModal) closeGuests(); });
+    gModal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGuests(); });
+  }
 </script>
 </body>
 </html>
