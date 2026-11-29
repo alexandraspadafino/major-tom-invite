@@ -202,6 +202,14 @@
   };
   ['click', 'touchend', 'keydown'].forEach((t) => document.addEventListener(t, firstTouch, true));
 
+  // Clicking RSVP stops the music, so it isn't playing in the background while the
+  // guest fills out the form. Tapping the video when they come back starts it again.
+  document.querySelector('.rsvp').addEventListener('click', () => {
+    if (!vid.muted) soundOn = true; // don't let the first-tap code restart it
+    ['click', 'touchend', 'keydown'].forEach((t) => document.removeEventListener(t, firstTouch, true));
+    setTimeout(() => vid.pause(), 0);
+  });
+
   // ---- Guest list ("Guest list" button) ----
   // Reads the RSVP sheet and asks Google for only two columns — name (B) and
   // party size (D) — from rows where "Will you be there?" (C) starts with "Yes".
