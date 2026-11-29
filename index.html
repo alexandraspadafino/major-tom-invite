@@ -27,17 +27,16 @@
     -webkit-mask-image: linear-gradient(#000 91%, transparent); mask-image: linear-gradient(#000 91%, transparent);
   }
 
-  /* Top-right corner: RSVP ticket (covers the small "TS-60" tag in the artwork).
-     margin-top uses % of the width so it scales with the art. */
+  /* Top-right corner: RSVP ticket (covers the small "TS-60" tag in the artwork), with the
+     "Guest list" button underneath. margin-top uses % of the width so it scales with the art. */
   .actions {
-    position: absolute; top: 0; right: 5%; margin-top: 3.8%; /* centers the ticket on the "Ground Control Calling" line */
-    display: flex; flex-direction: column; align-items: flex-end;
+    position: absolute; top: 0; right: 5%; margin-top: 3%;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
   }
-  /* "Who's coming": right side, just below the "MAJOR TOM'S" title, in the empty space beside "60th" */
-  .guests-pos { position: absolute; top: 0; right: 5%; margin-top: 31%; }
-  /* small phones: keep clear of "Ground Control Calling" */
+  /* small phones: keep clear of "Ground Control Calling" and of the title below */
   @media (max-width: 375px) {
-    .actions, .guests-pos { right: 2.5%; }
+    .actions { right: 2.5%; }
+    .rsvp .admit, .rsvp .go { padding-top: 10px; padding-bottom: 10px; }
   }
   .rsvp {
     min-width: clamp(130px, 35vw, 250px); display: flex; align-items: stretch;
@@ -86,7 +85,7 @@
   .value a:hover { text-decoration-color: #3F7BFF; }
   .attire .value { font: italic 400 clamp(17px, 4.5vw, 22px)/1.3 "Playfair Display", Georgia, "Times New Roman", serif; color: #D8D1C5; }
   .play {
-    display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 9px;
+    display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 10px;
     border: 1px solid rgba(237,230,218,.7); border-radius: 999px; background: rgba(10,10,12,.75); color: #EDE6DA;
     font: 600 11px/1 system-ui, sans-serif; letter-spacing: .03em; white-space: nowrap; cursor: pointer; backdrop-filter: blur(6px);
   }
@@ -115,10 +114,10 @@
           <span class="admit" aria-hidden="true">ADMIT<br>ONE</span>
           <span class="go">RSVP <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </a>
+        <button class="play guests-btn" id="guests-btn" type="button" aria-haspopup="dialog" hidden>
+          <span aria-hidden="true">🎸</span> Guest list
+        </button>
       </div>
-      <button class="play guests-btn guests-pos" id="guests-btn" type="button" aria-haspopup="dialog" hidden>
-        <span aria-hidden="true">🚀</span> Who's coming
-      </button>
     </div>
 
     <section class="details" aria-label="Party details">
@@ -147,7 +146,7 @@
 
   <div class="modal" id="guests-modal" role="dialog" aria-modal="true" aria-labelledby="guests-title">
     <div class="guests">
-      <h2 id="guests-title">Who's coming</h2>
+      <h2 id="guests-title">🎸 Guest list</h2>
       <p class="count" id="guests-count"></p>
       <ul id="guests-list"></ul>
       <button class="close" id="guests-close" type="button">Close</button>
@@ -203,7 +202,7 @@
   };
   ['click', 'touchend', 'keydown'].forEach((t) => document.addEventListener(t, firstTouch, true));
 
-  // ---- Guest list ("See who's coming") ----
+  // ---- Guest list ("Guest list" button) ----
   // Reads the RSVP sheet and asks Google for only two columns — name (B) and
   // party size (D) — from rows where "Will you be there?" (C) starts with "Yes".
   // Leave GUEST_LIST_CSV empty ('') to hide the button.
