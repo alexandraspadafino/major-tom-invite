@@ -66,10 +66,9 @@
   /* Small Space Oddity video, bottom-right. Starts muted (browsers require that);
      the first tap anywhere turns the sound on. */
   .mini-video { grid-area: video; align-self: start; position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: #000; border: 1px solid #3A3833; }
-  /* pointer-events: none — taps never reach YouTube, so its play button / control bar never pop up;
-     the tap goes to the invite instead, which turns the sound on. */
+  /* object-fit: cover trims the black bars on the sides of the clip */
   .mini-video { cursor: pointer; }
-  .mini-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  .mini-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .sound-chip {
     position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
     padding: 4px 8px; border: 0; border-radius: 999px; background: rgba(10,10,12,.85); color: #EDE6DA;
@@ -134,7 +133,7 @@
         <p class="value">Dress as your favorite rocker from any decade (or band t-shirt)</p>
       </div>
       <div class="mini-video" aria-label="David Bowie – Space Oddity video">
-        <div id="yt"></div>
+        <video id="vid" src="tom-bday-web.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>
         <button class="sound-chip" id="sound-chip" type="button">🔊 Tap for sound</button>
       </div>
     </section>
@@ -150,71 +149,53 @@
   </div>
 
 <script>
-  // Second of the video to start from. Change this number to start somewhere else.
-  const START_SECONDS = 82; // 1:22
-  const VIDEO_ID = 'iYYRH4apXDo';
+  // ---- Space Oddity video (tom-bday-web.mp4) ----
+  // It starts playing MUTED as soon as the invite opens (browsers block sound until
+  // the guest taps something). The first tap anywhere turns the sound on and restarts
+  // the clip from the beginning; after that, tapping the video pauses / plays it.
+  const vid = document.getElementById('vid');
   const chip = document.getElementById('sound-chip');
-
-  // The video starts playing MUTED as soon as the invite opens — browsers block
-  // sound until the guest taps something. The first tap anywhere on the invite
-  // (or on "Tap for sound") turns the sound on.
-  let player = null, playerReady = false;
-  window.onYouTubeIframeAPIReady = () => {
-    player = new YT.Player('yt', {
-      host: 'https://www.youtube-nocookie.com',
-      videoId: VIDEO_ID,
-      // controls: 0 hides YouTube's play button and control bar; fs/disablekb/iv_load_policy
-      // remove the fullscreen button, keyboard shortcuts and pop-up annotations.
-      playerVars: { autoplay: 1, mute: 1, start: START_SECONDS, rel: 0, playsinline: 1, modestbranding: 1,
-                    controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3 },
-      events: {
-        onReady: (e) => { playerReady = true; e.target.mute(); e.target.playVideo(); },
-        onStateChange: updateChip
-      }
-    });
-  };
-  const api = document.createElement('script');
-  api.src = 'https://www.youtube.com/iframe_api';
-  document.head.appendChild(api);
 
   // The little label on the video: "Tap for sound" while muted, "Paused" while paused,
   // hidden while playing with sound.
   function updateChip() {
-    if (!playerReady) return;
-    const paused = player.getPlayerState() === YT.PlayerState.PAUSED;
-    if (player.isMuted()) { chip.textContent = '🔊 Tap for sound'; chip.hidden = false; }
-    else if (paused) { chip.textContent = '▶ Paused · tap to play'; chip.hidden = false; }
+    if (vid.muted) { chip.textContent = '🔊 Tap for sound'; chip.hidden = false; }
+    else if (vid.paused) { chip.textContent = '▶ Paused · tap to play'; chip.hidden = false; }
     else chip.hidden = true;
   }
+  ['play', 'pause', 'volumechange'].forEach((t) => vid.addEventListener(t, updateChip));
 
-  let restarted = false, lastSoundOn = 0;
+  let soundOn = false, lastSoundOn = 0;
   function turnSoundOn() {
-    if (!playerReady) return;
-    // The first time the sound comes on, jump back to the start point so guests hear it from 1:22.
-    if (!restarted) { player.seekTo(START_SECONDS, true); restarted = true; }
-    player.unMute();
-    player.setVolume(100);
-    player.playVideo();
+    if (soundOn) return;
+    vid.currentTime = 0;   // start the song from the top once the guest can hear it
+    vid.muted = false;
+    vid.volume = 1;
+    const p = vid.play();
+    // Only if the browser specifically refuses sound (NotAllowedError) go back to muted playback,
+    // so the "Tap for sound" label stays up and the next tap tries again.
+    if (p && p.catch) p.catch((err) => {
+      if (err && err.name === 'NotAllowedError') { soundOn = false; vid.muted = true; vid.play().catch(() => {}); updateChip(); }
+    });
+    soundOn = !vid.muted;
     lastSoundOn = Date.now();
-    // Check it worked; if the browser refused, the "Tap for sound" label stays up.
-    setTimeout(updateChip, 400);
+    updateChip();
   }
 
   // Tapping the video: first tap turns the sound on; after that, each tap pauses / plays.
   document.querySelector('.mini-video').addEventListener('click', () => {
-    if (!playerReady) return;
     if (Date.now() - lastSoundOn < 600) return; // this same tap just turned the sound on
-    if (player.isMuted()) { turnSoundOn(); return; }
-    if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo();
-    else player.playVideo();
-    setTimeout(updateChip, 300);
+    if (vid.muted) { soundOn = false; turnSoundOn(); return; }
+    if (vid.paused) vid.play(); else vid.pause();
   });
-  // First tap/keypress anywhere on the invite turns the sound on (once).
+
+  // First tap/keypress anywhere on the invite turns the sound on (once). These event
+  // types are the ones every browser, including iPhone Safari, counts as a real tap.
   const firstTouch = () => {
     turnSoundOn();
-    if (playerReady) ['pointerdown', 'keydown'].forEach((t) => document.removeEventListener(t, firstTouch));
+    if (soundOn) ['click', 'touchend', 'keydown'].forEach((t) => document.removeEventListener(t, firstTouch, true));
   };
-  ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, firstTouch));
+  ['click', 'touchend', 'keydown'].forEach((t) => document.addEventListener(t, firstTouch, true));
 
   // ---- Guest list ("See who's coming") ----
   // Reads the RSVP sheet and asks Google for only two columns — name (B) and
