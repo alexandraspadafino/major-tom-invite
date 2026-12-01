@@ -212,11 +212,11 @@
 
   // ---- Guest list ("Guest list" button) ----
   // Reads the RSVP sheet and asks Google for only two columns — name (B) and
-  // party size (D) — from rows where "Will you be there?" (C) starts with "Yes".
+  // party size (D). Only people whose newest "Will you be there?" (C) answer is "Yes" are shown.
   // Leave GUEST_LIST_CSV empty ('') to hide the button.
   const SHEET_ID = '1DgK2GdEkfsFhBHnR6Mp11ubez_hTyxJw1qSBEPOuPkE';
   const GUEST_LIST_CSV = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&tq='
-    + encodeURIComponent('select B, D where C starts with "Yes" order by A');
+    + encodeURIComponent('select B, C, D order by A');
 
   const gBtn = document.getElementById('guests-btn');
   const gModal = document.getElementById('guests-modal');
@@ -250,15 +250,22 @@
       // The timestamp stops the browser from showing an old, cached copy.
       const res = await fetch(GUEST_LIST_CSV + (GUEST_LIST_CSV.includes('?') ? '&' : '?') + 't=' + Date.now());
       if (!res.ok) throw new Error(res.status);
-      let guests = parseCSV(await res.text())
-        .slice(1) // skip the header row
-        .map(([name, size]) => ({ name: (name || '').trim(), size: Math.max(1, parseInt(size, 10) || 1) }))
-        .filter((g) => g.name);
-      // If someone RSVPs more than once, show them once, using their newest answer.
+      // Every response, oldest first. Each person's NEWEST answer wins, so if
+      // someone says yes and later says no, they drop off the list.
       // Names match regardless of capitals or extra spaces ("tom smith " = "Tom Smith").
-      const byName = new Map();
-      for (const g of guests) byName.set(g.name.toLowerCase().replace(/\s+/g, ' '), g);
-      guests = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+      const latest = new Map();
+      for (const [name, answer, size] of parseCSV(await res.text()).slice(1)) {
+        const n = (name || '').trim();
+        if (!n) continue;
+        latest.set(n.toLowerCase().replace(/\s+/g, ' '), {
+          name: n,
+          yes: /^\s*yes/i.test(answer || ''),
+          size: Math.max(1, parseInt(size, 10) || 1),
+        });
+      }
+      const guests = [...latest.values()]
+        .filter((g) => g.yes) // only people coming
+        .sort((a, b) => a.name.localeCompare(b.name));
       const people = guests.reduce((sum, g) => sum + g.size, 0);
       gCount.textContent = people
         ? people + (people === 1 ? ' crew member' : ' crew members') + ' ready to rock'
