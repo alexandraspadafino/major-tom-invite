@@ -243,6 +243,48 @@
     return rows;
   }
 
+  // --- Matching the same guest across responses -------------------------------
+  // "Janis & Anthony Mayo" → ["janis", "anthony", "mayo"]
+  function nameWords(name) {
+    return name.toLowerCase()
+      .replace(/[^a-zÀ-ɏ'\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w && !['and', 'the', 'family', 'mr', 'mrs', 'ms', 'dr'].includes(w));
+  }
+  // How many single-letter edits turn a into b.
+  function editDistance(a, b) {
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  // "janis" ≈ "janice", "matt" ≈ "matthew", "debbi" ≈ "debbie"
+  function similarWord(a, b) {
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a))) return true;
+    const shortest = Math.min(a.length, b.length);
+    return shortest >= 4 && editDistance(a, b) <= (shortest >= 5 ? 2 : 1);
+  }
+  // Same guest if the names match exactly, or if every word of the shorter name
+  // (at least two words, e.g. both first names of a couple) appears in the other.
+  function sameGuest(x, y) {
+    if (x.words.join(' ') === y.words.join(' ')) return true;
+    const [small, big] = x.words.length <= y.words.length ? [x.words, y.words] : [y.words, x.words];
+    if (small.length < 2) return false;
+    const pool = [...big];
+    return small.every((w) => {
+      const k = pool.findIndex((p) => similarWord(w, p));
+      if (k < 0) return false;
+      pool.splice(k, 1);
+      return true;
+    });
+  }
+
   async function loadGuests() {
     gList.innerHTML = '';
     gCount.textContent = 'Loading…';
@@ -251,19 +293,23 @@
       const res = await fetch(GUEST_LIST_CSV + (GUEST_LIST_CSV.includes('?') ? '&' : '?') + 't=' + Date.now());
       if (!res.ok) throw new Error(res.status);
       // Every response, oldest first. Each person's NEWEST answer wins, so if
-      // someone says yes and later says no, they drop off the list.
-      // Names match regardless of capitals or extra spaces ("tom smith " = "Tom Smith").
-      const latest = new Map();
+      // someone says yes and later says no, they drop off the list — even if
+      // they typed their name a bit differently the second time
+      // (e.g. "Janis & Anthony Mayo" then "Anthony and janice").
+      const latest = [];
       for (const [name, answer, size] of parseCSV(await res.text()).slice(1)) {
-        const n = (name || '').trim();
+        const n = (name || '').trim().replace(/\s+/g, ' ');
         if (!n) continue;
-        latest.set(n.toLowerCase().replace(/\s+/g, ' '), {
+        const entry = {
           name: n,
+          words: nameWords(n),
           yes: /^\s*yes/i.test(answer || ''),
           size: Math.max(1, parseInt(size, 10) || 1),
-        });
+        };
+        const i = latest.findIndex((e) => sameGuest(e, entry));
+        if (i >= 0) latest[i] = entry; else latest.push(entry);
       }
-      const guests = [...latest.values()]
+      const guests = latest
         .filter((g) => g.yes) // only people coming
         .sort((a, b) => a.name.localeCompare(b.name));
       const people = guests.reduce((sum, g) => sum + g.size, 0);
